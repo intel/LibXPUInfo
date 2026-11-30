@@ -78,8 +78,19 @@ String GetLastErrorStr(DWORD dwErr)
 // Copilot: write function to get dll version, modified for std::optional
 std::optional<RuntimeVersion> GetDllVersion(const std::string& filePath) {
 	RuntimeVersion versionInfo;
+
+	// Get full path (CWD+filePath) to ensure that GetFileVersionInfoA references the correct file.
+	DWORD fullPathSize = GetFullPathNameA(filePath.c_str(),
+		0,
+		nullptr,
+		nullptr);  // Ensure the path is fully qualified
+	std::string fullPath(fullPathSize, '\0');
+	if (!GetFullPathNameA(filePath.c_str(), fullPathSize, &fullPath[0], nullptr) == fullPathSize) {
+		return std::nullopt;
+	}
+
 	DWORD handle = 0;
-	DWORD size = GetFileVersionInfoSizeA(filePath.c_str(), &handle);
+	DWORD size = GetFileVersionInfoSizeA(fullPath.c_str(), &handle);
 	if (size == 0) {
 		return std::nullopt;
 	}
