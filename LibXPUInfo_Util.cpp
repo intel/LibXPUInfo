@@ -79,15 +79,22 @@ String GetLastErrorStr(DWORD dwErr)
 std::optional<RuntimeVersion> GetDllVersion(const std::string& filePath) {
 	RuntimeVersion versionInfo;
 
-	// Get full path (CWD+filePath) to ensure that GetFileVersionInfoA references the correct file.
-	DWORD fullPathSize = GetFullPathNameA(filePath.c_str(),
-		0,
-		nullptr,
-		nullptr);  // Ensure the path is fully qualified
-	std::string fullPath(fullPathSize, '\0');
-	if (!GetFullPathNameA(filePath.c_str(), fullPathSize, &fullPath[0], nullptr) == fullPathSize) {
-		return std::nullopt;
+	// Get full path (executable's folder + filePath) to ensure that GetFileVersionInfoA references the correct file.
+	std::string fullPath(MAX_PATH, '\0');
+	for (;;) {
+		DWORD len = GetModuleFileNameA(nullptr, &fullPath[0], static_cast<DWORD>(fullPath.size()));
+		if (len == 0) {
+			return std::nullopt;
+		}
+		if (len < fullPath.size()) {
+			fullPath.resize(len);
+			break;
+		}
+		fullPath.resize(fullPath.size() * 2);
 	}
+	const size_t lastSep = fullPath.find_last_of("\\/");
+	fullPath.resize(lastSep == std::string::npos ? 0 : lastSep + 1);
+	fullPath += filePath;
 
 	DWORD handle = 0;
 	DWORD size = GetFileVersionInfoSizeA(fullPath.c_str(), &handle);
@@ -100,13 +107,14 @@ std::optional<RuntimeVersion> GetDllVersion(const std::string& filePath) {
 			return std::nullopt;
 		}
 	}
-    else if (handle != 0)
+    else
     {
         versionInfo.locatedAtExactPath = 1;
     }
 
 	std::vector<char> buffer(size);
-	if (!GetFileVersionInfoA(filePath.c_str(), handle, size, buffer.data())) {
+	const std::string& versionPath = versionInfo.locatedAtExactPath ? fullPath : filePath;
+	if (!GetFileVersionInfoA(versionPath.c_str(), handle, size, buffer.data())) {
 		return std::nullopt;
 	}
 
