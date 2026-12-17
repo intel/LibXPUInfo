@@ -751,6 +751,10 @@ namespace XI
 #ifdef XPUINFO_USE_RAPIDJSON
         RuntimeVersion(const rapidjson::Value& val);
 #endif
+        // -1: unknown state
+        //  0: File found at executable-relative path
+        //  1: File found, but not at executable-relative path, indicating it is from the system, not the application itself.
+        I32 locatedAtExactPath = -1;
     };
 
 #ifdef XPUINFO_USE_SYSTEMEMORYINFO

@@ -92,8 +92,18 @@ std::optional<RuntimeVersion> GetDllVersion(const std::string& filePath) {
 	DWORD handle = 0;
 	DWORD size = GetFileVersionInfoSizeA(fullPath.c_str(), &handle);
 	if (size == 0) {
-		return std::nullopt;
+        // File not found at exact path, try searching in default LoadLibrary search paths (CWD, System32, etc.)
+        versionInfo.locatedAtExactPath = 0;
+		handle = 0;
+		size = GetFileVersionInfoSizeA(filePath.c_str(), &handle);
+		if (size == 0) {
+			return std::nullopt;
+		}
 	}
+    else if (handle != 0)
+    {
+        versionInfo.locatedAtExactPath = 1;
+    }
 
 	std::vector<char> buffer(size);
 	if (!GetFileVersionInfoA(filePath.c_str(), handle, size, buffer.data())) {
