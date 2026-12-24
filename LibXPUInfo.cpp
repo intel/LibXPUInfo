@@ -1279,9 +1279,9 @@ String RuntimeVersion::getAsString() const
 void XPUInfo::getRuntimeVersions(const RuntimeNames& runtimeNames)
 {
 #ifdef _WIN32
-	RuntimeVersion ver;
 	for (const auto& file : runtimeNames)
 	{
+		RuntimeVersion ver;
 		if (Win::GetVersionFromFile(file, ver))
 		{
 			// Assume this map starts off empty
@@ -2033,6 +2033,10 @@ void XPUInfo::printInfo(std::ostream& ostr) const
 			if (vi.second.productVersion.size())
 			{
 				ostr << " (" << vi.second.productVersion << ")";
+			}
+			if (vi.second.locatedAtExactModuleRelativePath == 0)
+			{
+                ostr << " [System]";
 			}
 			ostr << std::endl;
 		}

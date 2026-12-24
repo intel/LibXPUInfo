@@ -10,6 +10,7 @@
 #include <locale>
 #include <codecvt>
 #include <cwctype>
+#include <filesystem>
 
 namespace XI
 {
@@ -78,14 +79,51 @@ String GetLastErrorStr(DWORD dwErr)
 // Copilot: write function to get dll version, modified for std::optional
 std::optional<RuntimeVersion> GetDllVersion(const std::string& filePath) {
 	RuntimeVersion versionInfo;
-	DWORD handle = 0;
-	DWORD size = GetFileVersionInfoSizeA(filePath.c_str(), &handle);
-	if (size == 0) {
-		return std::nullopt;
+
+	// Absolute (including UNC) paths are used as-is.
+	// Otherwise, get full path (executable's folder + filePath) to ensure that GetFileVersionInfoA references the correct file.
+	const bool isAbsolutePath = std::filesystem::path(filePath).is_absolute();
+	std::string fullPath(filePath);
+	if (!isAbsolutePath) {
+		fullPath.assign(MAX_PATH, '\0');
+		for (;;) {
+			DWORD len = GetModuleFileNameA(nullptr, &fullPath[0], static_cast<DWORD>(fullPath.size()));
+			if (len == 0) {
+				return std::nullopt;
+			}
+			if (len < fullPath.size()) {
+				fullPath.resize(len);
+				break;
+			}
+			fullPath.resize(fullPath.size() * 2);
+		}
+		const size_t lastSep = fullPath.find_last_of("\\/");
+		fullPath.resize(lastSep == std::string::npos ? 0 : lastSep + 1);
+		fullPath += filePath;
 	}
 
+	DWORD handle = 0;
+	DWORD size = GetFileVersionInfoSizeA(fullPath.c_str(), &handle);
+	if (size == 0) {
+		if (isAbsolutePath) {
+			return std::nullopt;
+		}
+		// File not found
+        versionInfo.locatedAtExactModuleRelativePath = 0;
+		handle = 0;
+		size = GetFileVersionInfoSizeA(filePath.c_str(), &handle);
+		if (size == 0) {
+			return std::nullopt;
+		}
+	}
+    else
+    {
+        versionInfo.locatedAtExactModuleRelativePath = 1;
+    }
+
 	std::vector<char> buffer(size);
-	if (!GetFileVersionInfoA(filePath.c_str(), handle, size, buffer.data())) {
+	const std::string& versionPath = versionInfo.locatedAtExactModuleRelativePath ? fullPath : filePath;
+	if (!GetFileVersionInfoA(versionPath.c_str(), handle, size, buffer.data())) {
 		return std::nullopt;
 	}
 
