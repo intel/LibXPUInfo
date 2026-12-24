@@ -109,7 +109,7 @@ std::optional<RuntimeVersion> GetDllVersion(const std::string& filePath) {
 			return std::nullopt;
 		}
 		// File not found
-        versionInfo.locatedAtExactPath = 0;
+        versionInfo.locatedAtExactModuleRelativePath = 0;
 		handle = 0;
 		size = GetFileVersionInfoSizeA(filePath.c_str(), &handle);
 		if (size == 0) {
@@ -118,11 +118,11 @@ std::optional<RuntimeVersion> GetDllVersion(const std::string& filePath) {
 	}
     else
     {
-        versionInfo.locatedAtExactPath = 1;
+        versionInfo.locatedAtExactModuleRelativePath = 1;
     }
 
 	std::vector<char> buffer(size);
-	const std::string& versionPath = versionInfo.locatedAtExactPath ? fullPath : filePath;
+	const std::string& versionPath = versionInfo.locatedAtExactModuleRelativePath ? fullPath : filePath;
 	if (!GetFileVersionInfoA(versionPath.c_str(), handle, size, buffer.data())) {
 		return std::nullopt;
 	}

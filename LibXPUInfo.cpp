@@ -2034,7 +2034,7 @@ void XPUInfo::printInfo(std::ostream& ostr) const
 			{
 				ostr << " (" << vi.second.productVersion << ")";
 			}
-			if (vi.second.locatedAtExactPath == 0)
+			if (vi.second.locatedAtExactModuleRelativePath == 0)
 			{
                 ostr << " [System]";
 			}

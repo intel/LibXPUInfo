@@ -112,7 +112,7 @@ bool XPUInfo::serialize(rapidjson::Document& doc)
         rapidjson::Value valVI(rapidjson::kObjectType);
         valVI.AddMember(rapidjson::GenericStringRef(vi.first.c_str()), vi.second.getAsString(), a);
         valVI.AddMember("productVersion", vi.second.productVersion, a);
-        valVI.AddMember("locatedAtExactPath", vi.second.locatedAtExactPath, a);
+        valVI.AddMember("locatedAtExactModuleRelativePath", vi.second.locatedAtExactModuleRelativePath, a);
         valVersionInfo.PushBack(valVI, a);
     }
     doc.AddMember("RuntimeVersionInfo", valVersionInfo, a);
@@ -732,7 +732,7 @@ RuntimeVersion::RuntimeVersion(const rapidjson::Value& val)
     ver >> build;
     XPUINFO_REQUIRE(!ver.bad());
     productVersion = JSON::safeGetString(val, "productVersion");
-    locatedAtExactPath = JSON::safeGetI32(val, "locatedAtExactPath").value_or(-1);
+    locatedAtExactModuleRelativePath = JSON::safeGetI32(val, "locatedAtExactModuleRelativePath").value_or(-1);
 }
 #endif
 
