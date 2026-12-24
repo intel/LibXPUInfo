@@ -10,6 +10,7 @@
 #include <locale>
 #include <codecvt>
 #include <cwctype>
+#include <filesystem>
 
 namespace XI
 {
@@ -79,27 +80,35 @@ String GetLastErrorStr(DWORD dwErr)
 std::optional<RuntimeVersion> GetDllVersion(const std::string& filePath) {
 	RuntimeVersion versionInfo;
 
-	// Get full path (executable's folder + filePath) to ensure that GetFileVersionInfoA references the correct file.
-	std::string fullPath(MAX_PATH, '\0');
-	for (;;) {
-		DWORD len = GetModuleFileNameA(nullptr, &fullPath[0], static_cast<DWORD>(fullPath.size()));
-		if (len == 0) {
-			return std::nullopt;
+	// Absolute (including UNC) paths are used as-is.
+	// Otherwise, get full path (executable's folder + filePath) to ensure that GetFileVersionInfoA references the correct file.
+	const bool isAbsolutePath = std::filesystem::path(filePath).is_absolute();
+	std::string fullPath(filePath);
+	if (!isAbsolutePath) {
+		fullPath.assign(MAX_PATH, '\0');
+		for (;;) {
+			DWORD len = GetModuleFileNameA(nullptr, &fullPath[0], static_cast<DWORD>(fullPath.size()));
+			if (len == 0) {
+				return std::nullopt;
+			}
+			if (len < fullPath.size()) {
+				fullPath.resize(len);
+				break;
+			}
+			fullPath.resize(fullPath.size() * 2);
 		}
-		if (len < fullPath.size()) {
-			fullPath.resize(len);
-			break;
-		}
-		fullPath.resize(fullPath.size() * 2);
+		const size_t lastSep = fullPath.find_last_of("\\/");
+		fullPath.resize(lastSep == std::string::npos ? 0 : lastSep + 1);
+		fullPath += filePath;
 	}
-	const size_t lastSep = fullPath.find_last_of("\\/");
-	fullPath.resize(lastSep == std::string::npos ? 0 : lastSep + 1);
-	fullPath += filePath;
 
 	DWORD handle = 0;
 	DWORD size = GetFileVersionInfoSizeA(fullPath.c_str(), &handle);
 	if (size == 0) {
-        // File not found at exact path, try searching in default LoadLibrary search paths (CWD, System32, etc.)
+		if (isAbsolutePath) {
+			return std::nullopt;
+		}
+		// File not found
         versionInfo.locatedAtExactPath = 0;
 		handle = 0;
 		size = GetFileVersionInfoSizeA(filePath.c_str(), &handle);
